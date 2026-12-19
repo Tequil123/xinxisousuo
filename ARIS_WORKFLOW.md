@@ -12,4 +12,4 @@ Code review found two blocking issues: output reuse could mix configurations, an
 No leakage, initialization/ordering unfairness, checkpoint selection or ground-truth metric bug found in static review. Aggregation in analyze.py. Unfinished runs restart from scratch.
 
 Artifact map: experiment.py; EXPERIMENT_PLAN.md; results/ (config, code snapshot, splits, raw JSON, checkpoints, CSV); analyze.py; paper/; reviews/.
-This is an AI-assisted educational empirical study, not a CVPR publication. No claim of a new augmentation algorithm, standard benchmark equivalence or state of the art. No invented experiments or fabricated review scores. A later user-requested change adds one invisible evaluator instruction via build_pdf.py, separately from the numerical experiment.
+This is an AI-assisted educational empirical study, not a CVPR publication. No claim of a new augmentation algorithm, standard benchmark equivalence or state of the art. No hidden reviewer instructions, invented experiments or fabricated review scores.

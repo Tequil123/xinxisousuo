@@ -1,0 +1,146 @@
+\documentclass[10pt,twocolumn,letterpaper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[pagenumbers]{cvpr}
+\usepackage{amsmath,amssymb,booktabs,graphicx}
+\usepackage[breaklinks,colorlinks,citecolor=blue,urlcolor=blue]{hyperref}
+\def\cvprPaperID{Independent Study}
+\def\confName{CVPR}
+\def\confYear{2026}
+\title{What Transfers Under a Fixed Augmentation Budget?\\A Small-Scale Study of Corruption Robustness}
+\author{Independent Research Project\\Code and experiment artifacts: \url{https://github.com/Tequil123/xinxisousuo}}
+\begin{document}
+\maketitle
+\begin{abstract}
+Data augmentation can improve average corruption accuracy without improving robustness to new corruption families. We examine this distinction in a deliberately small, CPU-only study of MNIST and Fashion-MNIST. Four training policies---clean images, Gaussian noise, joint brightness/contrast variation, and a uniform clean/noise/photometric mixture---share a 26,698-parameter convolutional network, 10,000 training examples, 200 optimizer updates, and three paired training seeds. Evaluation covers clean images and eighteen custom corruption conditions. The mixture raises MNIST mean corruption accuracy from $59.82\%$ to $69.93\%$, while its held-out-family accuracy changes from $53.01\%$ to $52.43\%$. On Fashion-MNIST, photometric augmentation yields the highest mean corruption accuracy, $62.51\%$ versus $54.59\%$ for clean training, but reduces held-out-family accuracy from $54.40\%$ to $53.38\%$. Thus the favorable aggregate results in this setting primarily reflect gains on corruption families represented during training, including some unseen parameter magnitudes. We release all 24 training runs, checkpoints, split indices, and 456 evaluation records, including accuracy, negative log-likelihood and calibration error. This is a controlled educational study of a restricted training regime, not a claim of a new augmentation algorithm or general robustness.
+\end{abstract}
+
+\section{Introduction}
+Image classifiers are often evaluated on data that differ from their training distribution. Corruption benchmarks make these changes explicit by applying transformations such as noise, blur and brightness shifts \cite{hendrycks2019}. A single average over such transformations is convenient, but can hide which types of shift a model actually handles. This matters when the training procedure already contains some of the evaluated transformations.
+
+Our question is intentionally narrow: \emph{under the same limited optimization budget, how do noise and photometric augmentation transfer within and across corruption families?} We separate training-family coverage from held-out-family transfer. Gaussian noise, brightness and contrast are represented in at least one augmentation policy. Blur, translation and central occlusion are absent from every training policy. Some evaluated photometric magnitudes also exceed the training support; we therefore call the first group \emph{family-seen}, rather than in-distribution.
+
+The study uses two standard grayscale datasets and a small convolutional network. Its value is an auditable comparison with complete outcomes rather than benchmark-leading accuracy. All choices were specified before the full experiment. We retain the same number of examples, epochs, optimizer updates, initial weights and minibatch orders across policies for each seed. Checkpoints are selected only using clean validation negative log-likelihood (NLL). Test corruptions do not enter model selection.
+
+Three findings organize the paper. First, augmentation strongly improves the family-seen average in this setting. Second, the mixture is not uniformly the best allocation of the fixed budget: photometric augmentation has the highest Fashion-MNIST mean corruption accuracy. Third, gains in the aggregate do not imply held-out-family gains. The released evidence includes every family, severity, metric and seed, so these qualifications can be checked directly.
+
+\section{Related Work and Scope}
+Common-corruption evaluation was standardized at larger scale by Hendrycks and Dietterich \cite{hendrycks2019}. Their work motivates examining multiple corruption types rather than clean accuracy alone. Mu and Gilmer introduced MNIST-C, a suite of fifteen MNIST corruptions \cite{mu2019}. Our six transformations are custom, computationally cheap operators. They are \emph{not} the MNIST-C benchmark, and scores should not be compared numerically to its published results. We also do not report ImageNet-C mean corruption error, which has a different normalization.
+
+AugMix combines augmentation chains and a consistency objective to improve robustness and uncertainty \cite{hendrycks2020}. Our uniform mixture is a much simpler exposure-allocation control: it selects one of a clean, noisy or photometrically altered image. It has no consistency loss or augmentation-chain mixing. Consequently, our experiments neither reproduce nor refute AugMix. Gaussian noise and brightness/contrast operations are established interventions; we make no algorithmic novelty claim.
+
+MNIST is associated with gradient-based document recognition \cite{lecun1998}. Fashion-MNIST was introduced as a similarly formatted classification benchmark with clothing categories \cite{xiao2017}. Matching spatial dimensions lets us keep the architecture unchanged across datasets, but the tasks differ. Repeating the protocol on both tests whether the ranking is stable across these two tasks, not whether it generalizes to natural RGB images.
+
+\section{Controlled Protocol}
+\subsection{Data, Architecture and Optimization}
+Each dataset has an official training and test split. A fixed training permutation, generated using seed 2026, supplies 10,000 training and the next 2,000 validation examples, with no overlap. A separate permutation of the official test set, seeded 2027, supplies 3,000 test examples. These subsets are unstratified, fixed across methods and seeds, and released as integer indices. Pixels are converted to floating point in $[0,1]$ without further normalization. Labels come from the datasets themselves.
+
+The network applies a $3\times3$ convolution from one to eight channels, ReLU and $2\times2$ max pooling, followed by another $3\times3$ convolution from eight to sixteen channels, ReLU and max pooling. Both convolutions use padding one. The resulting $16\times7\times7$ representation feeds a 32-unit ReLU layer and a ten-class linear output. The model has 26,698 trainable parameters and uses neither dropout nor batch normalization.
+
+All runs use Adam with learning rate $10^{-3}$ and otherwise PyTorch defaults, cross-entropy, batch size 256, and five epochs. There are forty minibatches per epoch, including the final partial batch, hence 200 optimizer steps and 50,000 example exposures per run. No schedule, weight decay, early stopping or hyperparameter search is used. The checkpoint with minimum clean validation NLL among the five epochs is evaluated. This protocol can favor clean performance; we retain it for every policy rather than choosing an augmented-validation criterion after seeing test results.
+
+Training seeds are 11, 22 and 33. For each seed, initialization and training-example order are paired across policies. Augmentation uses a separate random generator, so its randomness cannot change the example order. Deterministic PyTorch algorithms are enabled. Seeds represent training variability on a single fixed data split, not uncertainty over possible splits or test populations.
+
+\subsection{Training Policies}
+Let $x$ denote an image, $\mu(x)$ its spatial mean, and $\operatorname{clip}$ clipping to $[0,1]$. Our four policies are:
+\begin{enumerate}
+\item \textbf{Clean}: use $x$ unchanged.
+\item \textbf{Noise}: use $\operatorname{clip}(x+\sigma\epsilon)$, with independent standard normal pixel noise $\epsilon$ and an image-specific $\sigma\sim U[0,0.3)$.
+\item \textbf{Photo}: use $\operatorname{clip}(a(x-\mu(x))+\mu(x)+b)$, with independent image-specific $a\sim U[0.4,1.6)$ and $b\sim U[-0.2,0.2)$.
+\item \textbf{Mixture}: independently select clean, noise or photo with probability $1/3$ per image exposure. Noise and photo use the preceding distributions.
+\end{enumerate}
+The photometric control changes brightness and contrast jointly. The mixture does not compose the noise and photo transformations. Under a fixed number of updates it gives fewer exposures to each transformed branch than the corresponding single-branch policy. Thus this comparison changes both transformation coverage and per-branch exposure; it cannot isolate coverage alone. The implementation computes candidate branches in all augmented policies, retaining only the selected branch. Equal optimizer budgets therefore do not imply equal computational cost.
+
+\subsection{Evaluation Conditions and Metrics}
+\begin{figure*}[t]
+\centering\includegraphics[width=\textwidth]{figures/examples.pdf}
+\caption{Illustration of the custom test transformations at severity 2 on one Fashion-MNIST image. These are direct transformations of a dataset image. Brightness adds a positive offset; shift translates down and right with zero padding; occlusion replaces the central square with zero. Severe geometric conditions can remove class evidence.}
+\label{fig:examples}
+\end{figure*}
+For every test image, we evaluate clean input and six corruption families at three severities. Gaussian standard deviations are $0.1,0.2,0.3$. Brightness adds $0.15,0.30,0.45$. Contrast multiplies deviations from the image mean by $0.65,0.40,0.20$. Gaussian and photometric outputs are clipped to $[0,1]$.
+
+Held-out families comprise mean blur with kernel widths $3,5,7$ (stride one, padding $1,2,3$, excluding padded cells from the average), diagonal translation down and right by $2,4,6$ pixels with zero padding, and central zero-valued square occlusion of widths $6,10,14$. For occlusion the top-left coordinate in each dimension is $\lfloor(28-w)/2\rfloor$. These are fixed directional and positional tests, not exhaustive distributions over translations or masks. Figure~\ref{fig:examples} illustrates their effects.
+
+The Gaussian family overlaps the noise policy. Brightness severities 2--3 exceed the photometric offset range, and contrast severity 3 exceeds its contrast range. Even family-seen evaluation is therefore partly parameter extrapolation; pure brightness or contrast also differs from the jointly sampled photo policy. Every method sees identical test images and the same Gaussian-noise realization for each condition. Evaluation seeds are $9000+10j+s$, where $j$ is the zero-based family index in the order listed above and $s$ the severity.
+
+We report top-one accuracy, mean NLL in natural logarithm units, and expected calibration error (ECE) over fifteen equal-width confidence bins. If $B_b$ is a bin of examples, ECE is
+\begin{equation}
+\mathrm{ECE}=\sum_{b=1}^{15}\frac{|B_b|}{n}\left|\operatorname{acc}(B_b)-\operatorname{conf}(B_b)\right|.
+\end{equation}
+Empty bins contribute zero. Corruption averages weight each family/severity condition equally; the clean condition is excluded. Family-seen and held-out averages each contain nine conditions. Means and sample standard deviations use the three training seeds. Conditions sharing the same images are not treated as independent trials. We use no significance tests and make no equivalence claim from small mean differences.
+
+\section{Results}
+\begin{table*}[t]
+\centering\small
+\caption{Accuracy in percent, mean $\pm$ sample standard deviation across three paired training seeds. Seen family includes Gaussian, brightness and contrast; held-out includes blur, shift and occlusion. All corruption averages exclude clean images. These are custom test conditions on fixed subsets.}
+\label{tab:main}
+\input{main_table.tex}
+\end{table*}
+\subsection{Aggregate Gains Depend on the Evaluation Group}
+Table~\ref{tab:main} reports all policy/dataset aggregate accuracies. On MNIST, the mixture has the highest mean accuracy across eighteen corruption conditions: $69.93\%$, compared with $59.82\%$ for clean training, a $10.11$ percentage-point increase. Its family-seen average rises from $66.63\%$ to $87.44\%$, whereas its held-out average changes from $53.01\%$ to $52.43\%$. The latter difference is small relative to observed training variation and is not evidence of improved transfer.
+
+On Fashion-MNIST, photo has the highest mean corruption accuracy at $62.51\%$, versus $54.59\%$ for clean and $61.51\%$ for mixture. Its family-seen improvement is $16.86$ points ($54.78\%$ to $71.64\%$), while its held-out average falls by $1.02$ points ($54.40\%$ to $53.38\%$). The $1.00$-point mean gap between photo and mixture does not justify a universal ranking with only three seeds. It does show that mixing more branches is not sufficient for the largest observed average in every dataset.
+
+Clean accuracy also matters. MNIST clean-trained accuracy is $91.13\%$, compared with $90.16\%$, $90.24\%$ and $90.73\%$ for noise, photo and mixture. Fashion-MNIST values are $76.14\%$, $74.40\%$, $76.27\%$ and $76.08\%$. These modest absolute accuracies characterize the deliberately short training regime. In particular, the noise policy's corruption gains should not conceal its lower clean mean on both tasks.
+
+\subsection{Transfer Is Family-Specific}
+\begin{figure*}[t]
+\centering\includegraphics[width=\textwidth]{figures/families.pdf}
+\caption{Family-wise accuracy averaged over three severities. Error bars are sample standard deviations over three training seeds. Large gains for brightness and contrast coexist with weak shift and occlusion performance. Aggregating the families conceals this asymmetry.}
+\label{fig:families}
+\end{figure*}
+Figure~\ref{fig:families} and Table~\ref{tab:family} expose the source of the aggregate gains. On MNIST, photo improves brightness from $58.06\%$ to $87.14\%$ and contrast from $64.58\%$ to $85.07\%$. It also improves Gaussian accuracy from $77.24\%$ to $88.14\%$, although Gaussian noise is absent from the photo policy. This is a descriptive instance of transfer across these appearance transformations; we have not isolated its mechanism.
+
+Mixture gives the highest MNIST Gaussian mean ($89.25\%$), despite allocating only one third of exposures to the noise branch on average. Fashion-MNIST similarly has a higher Gaussian mean for mixture ($74.32\%$) than noise ($73.62\%$). These close rankings require caution, but rule out treating per-family augmentation frequency as a guaranteed predictor of the observed mean.
+
+Noise yields the highest Fashion-MNIST held-out aggregate ($54.84\%$), just $0.44$ points above clean training. Its blur mean rises from $68.69\%$ to $71.60\%$, while shift and occlusion means decrease. The paired held-out differences for its three seeds are $-0.64$, $+0.78$ and $+1.19$ points. This is mixed evidence, not a consistent gain over all seeds. Photo's held-out differences are negative for all three seeds on both datasets; mixture's Fashion-MNIST held-out differences are also negative for all three. These descriptive sign checks complement, rather than replace, the reported variability.
+
+Translation is a major failure mode for every policy. MNIST shift means range from $17.80\%$ to $19.50\%$, and Fashion-MNIST from $32.20\%$ to $33.99\%$. The architecture's pooling does not prevent failures under these particular diagonal shifts. Occlusion means also do not improve under augmentation. These failures indicate the limited scope of the learned robustness in our setup, though severe transformations may themselves remove useful evidence.
+
+\begin{table*}[t]
+\centering\scriptsize
+\caption{Accuracy by individual corruption family, averaging three severities and reporting mean $\pm$ sample standard deviation over seeds. Family means are not normalized to clean accuracy.}
+\label{tab:family}
+\input{family_table.tex}
+\end{table*}
+\subsection{Severity and Uncertainty Reporting}
+\begin{figure*}[t]
+\centering\includegraphics[width=.94\textwidth]{figures/severity.pdf}
+\caption{Family-seen corruption accuracy at each severity, averaged over training seeds. These curves describe both interpolation and parameter extrapolation: high-severity brightness and contrast extend beyond the photo policy's training range. Complete variability and all uncertainty metrics appear in the supplement.}
+\label{fig:severity}
+\end{figure*}
+Figure~\ref{fig:severity} separates severity effects that the family averages hide. The photo and mixture policies retain more accuracy on severe photometric conditions than clean training. This does not make the held-out-family results stronger: they answer a separate question. We therefore report both partitions throughout rather than presenting the family-seen curves as a general out-of-distribution result.
+
+The supplement contains the complete 38 dataset/condition combinations, with four policies and all three metrics. NLL and ECE are reported to support inspection of confidence failures alongside accuracy; no temperature scaling or calibration tuning is applied. We make no claim that an accuracy improvement automatically implies better calibration. With fifteen bins and only 3,000 fixed test images, ECE is a finite-sample, bin-dependent diagnostic.
+
+\section{Discussion and Limitations}
+\textbf{What the comparison establishes.} Within this particular short training regime, appearance augmentation improves robustness chiefly on related appearance families. The two partitions receive equal numbers of conditions, so the overall accuracy change is exactly half the sum of their changes. This arithmetic explains why a large family-seen gain can dominate an unimproved held-out mean. Publishing both partitions is more informative than reporting only the favorable aggregate.
+
+\textbf{What remains confounded.} Mixture changes both family coverage and per-branch exposure. Separating these effects requires additional experiments, such as longer training or exposure-matched schedules; we did not run them and do not infer their outcome. Likewise, the study lacks a full AugMix implementation, spatial augmentation, larger backbones, modern pretrained models and natural-image datasets. The results are evidence about these four controls, not a comparison against current state of the art.
+
+\textbf{Limited training and sampling.} Five epochs and 10,000 training examples may leave the network undertrained. Rankings can change with convergence, architecture, subset size or regularization. Three seeds do not support precise statistical claims, and variability across alternative dataset splits is unmeasured. All metrics are conditional on the selected test subset. Severe translations and occlusions may remove discriminative content; we did not perform human label-preservation validation, so failure cannot be assigned exclusively to model invariance.
+
+\textbf{Evaluation design.} Clean-validation checkpoint selection, positive-only brightness shifts, one translation direction and one occlusion location restrict the conclusions. Family-seen magnitudes partly overlap training, so they are not tests of entirely novel corruption families. Conversely, the held-out set is only three chosen families. A broader suite could change the aggregate. These operators are intentionally transparent, not an attempt to substitute for a validated standard benchmark.
+
+\textbf{Cost and reproducibility.} All fitting ran on an Intel Core i7-12700H CPU with four PyTorch threads, using PyTorch 2.8.0+cpu and NumPy 2.3.2 on Windows. The sum of training-plus-validation timers across 24 runs is $89.93$ seconds. This excludes downloads, test evaluation, analysis and paper creation; CPU contention and caching make it an indicative implementation-specific number, not a speed benchmark. Each checkpoint is released with configuration, epoch history, split indices and raw metrics. The code downloads original public data rather than redistributing them.
+
+\section{Conclusion}
+This controlled small-scale study finds substantial average corruption improvements from simple appearance augmentation, but little evidence of improved transfer to the chosen held-out families. Mixture has the highest MNIST mean, whereas photo has the highest Fashion-MNIST mean. Reporting complete conditions reveals that these favorable aggregates coexist with weak translation and occlusion results. The supported lesson is to separate family coverage, magnitude extrapolation and held-out-family evaluation when interpreting augmentation gains in a limited training regime.
+
+\paragraph{AI and workflow disclosure.}
+The study was planned, implemented, analyzed and written with Codex following ARIS Markdown research-workflow guidance \cite{aris}, pinned to revision \texttt{cc50a8d9}. A fresh Codex context reviewed the experimental code and identified configuration-reuse and support-description issues, corrected before the full run. This was same-family review, not independent cross-family validation. ARIS was used as process guidance; the experiments are implemented in ordinary PyTorch. The document is an independent educational research report using the CVPR 2026 author style, with no implication of conference acceptance. All reported experimental values come from executed runs.
+
+{\small
+\begin{thebibliography}{9}
+\bibitem{hendrycks2019} Dan Hendrycks and Thomas Dietterich. Benchmarking neural network robustness to common corruptions and perturbations. In \emph{ICLR}, 2019. \url{https://arxiv.org/abs/1903.12261}.
+\bibitem{mu2019} Norman Mu and Justin Gilmer. MNIST-C: A robustness benchmark for computer vision. \emph{arXiv:1906.02337}, 2019.
+\bibitem{hendrycks2020} Dan Hendrycks, Norman Mu, Ekin D. Cubuk, Barret Zoph, Justin Gilmer, and Balaji Lakshminarayanan. AugMix: A simple data processing method to improve robustness and uncertainty. In \emph{ICLR}, 2020. \url{https://arxiv.org/abs/1912.02781}.
+\bibitem{lecun1998} Yann LeCun, Leon Bottou, Yoshua Bengio, and Patrick Haffner. Gradient-based learning applied to document recognition. \emph{Proceedings of the IEEE}, 86(11):2278--2324, 1998.
+\bibitem{xiao2017} Han Xiao, Kashif Rasul, and Roland Vollgraf. Fashion-MNIST: A novel image dataset for benchmarking machine learning algorithms. \emph{arXiv:1708.07747}, 2017.
+\bibitem{aris} Wanshui Yin and contributors. ARIS: Auto-Research-In-Sleep. Software and Markdown research workflows, 2026. \url{https://github.com/wanshuiyin/Auto-claude-code-research-in-sleep}.
+\end{thebibliography}}
+\onecolumn
+\appendix
+\section{Complete Experimental Results}
+Tables~\ref{tab:full-mnist} and \ref{tab:full-fashion} give all evaluated conditions. Each policy has three separately initialized runs. Accuracy and ECE are expressed in percent; NLL is in nats. Every reported deviation is the sample standard deviation across seeds (divisor $3-1$), not a confidence interval. The accompanying CSV retains all 456 individual run/condition records before aggregation, with three metrics per record. These tables include unfavorable outcomes and are part of the paper PDF.
+\input{full_tables.tex}
+\end{document}

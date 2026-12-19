@@ -1,0 +1,12 @@
+{
+  "status": "PASS",
+  "runs": 24,
+  "checkpoints": 24,
+  "evaluation_records": 456,
+  "metric_values": 1368,
+  "max_checkpoint_reevaluation_difference": 0.0,
+  "split_disjointness": "PASS",
+  "best_epoch_selection": "PASS",
+  "source_snapshot": "MATCH",
+  "scope": "Functional reproducibility; not an independent replication or a scientific acceptance verdict."
+}

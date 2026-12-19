@@ -1,0 +1,18 @@
+data/
+vendor/
+tools/pdfdeps/
+sanity/
+__pycache__/
+*.log
+*.aux
+*.out
+*.synctex.gz
+paper/*.fls
+paper/*.fdb_latexmk
+# Local rendering and authoring scratch files
+reviews/render/
+reviews/pdf_text.txt
+results/analysis_stdout.txt
+tmp_analysis.py
+tools/
+submission_bundle.zip

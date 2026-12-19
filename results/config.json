@@ -1,0 +1,29 @@
+{
+  "args": {
+    "epochs": 5,
+    "train_size": 10000,
+    "val_size": 2000,
+    "test_size": 3000,
+    "seeds": [
+      11,
+      22,
+      33
+    ],
+    "datasets": [
+      "mnist",
+      "fashion"
+    ],
+    "policies": [
+      "clean",
+      "noise",
+      "photo",
+      "mixture"
+    ],
+    "out": "results",
+    "threads": 4
+  },
+  "torch": "2.8.0+cpu",
+  "numpy": "2.3.2",
+  "platform": "Windows-11-10.0.26100-SP0",
+  "parameters": 26698
+}

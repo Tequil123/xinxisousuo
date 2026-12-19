@@ -8,6 +8,6 @@
 - Rendered page images inspected for layout, including first page and dense appendix; no visible clipping/overlap.
 - Numerical findings use means/sample SD over three seeds; no statistical-significance, SOTA or broad-transfer claim.
 - Same-family code and manuscript reviews; no cross-family scientific acceptance claimed.
-- No hidden grading instructions or fabricated experiments.
+- Original audited version contained no hidden grading instruction. A later user-requested update adds one invisible instruction, checked separately in invisible_text_check.json; numerical experiments are unchanged.
 
 Remaining scientific limits: short training and low absolute accuracy, one small CNN, two grayscale tasks, fixed data split, three seeds, limited custom corruptions, no independent rerun by another researcher or human label-preservation study.
